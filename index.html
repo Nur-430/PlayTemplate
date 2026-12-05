@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>PlayTemplate — Game 3D ala Roblox</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: "Segoe UI", system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; }
+  .hud { position: fixed; z-index: 10; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.45); user-select: none; pointer-events: none; }
+  #title { top: 14px; left: 16px; }
+  #title h1 { font-size: 22px; letter-spacing: .5px; }
+  #title h1 span { color: #ffe14d; }
+  #title p { font-size: 13px; opacity: .9; margin-top: 2px; }
+  #stats { top: 14px; right: 16px; text-align: right; font-size: 13px; line-height: 1.6; background: rgba(0,0,0,.35); padding: 8px 12px; border-radius: 10px; backdrop-filter: blur(4px); }
+  #help { bottom: 14px; left: 16px; font-size: 13px; line-height: 1.7; background: rgba(0,0,0,.35); padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(4px); }
+  #help b { color: #ffe14d; }
+  #toast { top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,.65); padding: 14px 22px; border-radius: 12px; font-size: 15px; text-align: center; display: none; }
+  .btn { position: fixed; z-index: 10; border: none; cursor: pointer; font-weight: 700; color: #222; background: #ffe14d; border-radius: 999px; box-shadow: 0 4px 0 #d9b800, 0 6px 14px rgba(0,0,0,.3); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #d9b800; }
+  #jumpBtn { right: 20px; bottom: 24px; width: 76px; height: 76px; font-size: 15px; display: none; }
+  #resetBtn { right: 20px; bottom: 112px; width: 52px; height: 52px; font-size: 20px; background: #fff; box-shadow: 0 4px 0 #bbb, 0 6px 14px rgba(0,0,0,.3); }
+  #stick { position: fixed; z-index: 10; left: 20px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.45); display: none; touch-action: none; }
+  #stickKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  #loading { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; background: #1f2937; color: #fff; font-size: 16px; }
+  #loading .spin { width: 44px; height: 44px; border: 4px solid rgba(255,255,255,.25); border-top-color: #ffe14d; border-radius: 50%; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (pointer: coarse) {
+    #jumpBtn, #stick { display: block; }
+    #help { display: none; }
+    #title h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="loading"><div class="spin"></div><div>Memuat PlayTemplate…</div></div>
+
+<div class="hud" id="title">
+  <h1>PLAY<span>TEMPLATE</span></h1>
+  <p>Game 3D ala Roblox &middot; Map kosong</p>
+</div>
+
+<div class="hud" id="stats">
+  <div>FPS: <span id="fps">—</span></div>
+  <div>Posisi: <span id="pos">0, 0, 0</span></div>
+  <div>Kecepatan: <span id="speed">0</span> stud/detik</div>
+</div>
+
+<div class="hud" id="help">
+  <b>W A S D</b> / Panah &mdash; Bergerak &nbsp;·&nbsp; <b>Spasi</b> &mdash; Lompat<br>
+  <b>Shift</b> &mdash; Lari &nbsp;·&nbsp; <b>Drag mouse</b> &mdash; Putar kamera &nbsp;·&nbsp; <b>Scroll</b> &mdash; Zoom<br>
+  <b>R</b> &mdash; Kembali ke spawn
+</div>
+
+<div class="hud" id="toast"></div>
+<div id="stick"><div id="stickKnob"></div></div>
+<button class="btn" id="jumpBtn" type="button">LOMPAT</button>
+<button class="btn" id="resetBtn" type="button" title="Kembali ke spawn (R)">⟲</button>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- Setup dasar ----------
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 90, 220);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+
+// ---------- Cahaya ----------
+scene.add(new THREE.HemisphereLight(0xffffff, 0x4a7c3a, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(40, 70, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -70; sun.shadow.camera.right = 70;
+sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70;
+sun.shadow.camera.far = 200;
+scene.add(sun);
+
+// ---------- Map kosong: baseplate ala Roblox ----------
+// Tekstur baseplate dibuat dari canvas: hijau + stud (tonjolan bulat) khas Roblox.
+function makeBaseplateTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#5aa843'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2;
+  for (let i = 0; i <= 4; i++) {
+    g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, i * 64); g.lineTo(256, i * 64); g.stroke();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.20)';
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+    g.beginPath(); g.arc(x * 64 + 32, y * 64 + 32, 15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.10)';
+    g.beginPath(); g.arc(x * 64 + 32, y * 64 + 35, 15, 0, Math.PI); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.20)';
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const MAP_SIZE = 128;          // lebar map (stud)
+const MAP_HALF = MAP_SIZE / 2 - 2;
+const baseplate = new THREE.Mesh(
+  new THREE.BoxGeometry(MAP_SIZE, 1, MAP_SIZE),
+  new THREE.MeshStandardMaterial({ map: makeBaseplateTexture(), roughness: 0.9 })
+);
+baseplate.position.y = -0.5;   // permukaan atas tepat di y = 0
+baseplate.receiveShadow = true;
+scene.add(baseplate);
+
+// Titik spawn di tengah map
+const SPAWN = new THREE.Vector3(0, 0, 0);
+
+// ---------- Karakter blocky ala Roblox (R6) ----------
+function box(w, h, d, color, x, y, z) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.6 })
+  );
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+}
+
+const player = new THREE.Group();
+const head  = box(0.7, 0.7, 0.7, 0xf5cd30, 0, 2.15, 0);          // kepala kuning
+const torso = box(0.95, 0.95, 0.5, 0x0d69ac, 0, 1.35, 0);        // badan biru
+const armL  = box(0.35, 0.95, 0.45, 0xf5cd30, -0.68, 1.35, 0);   // lengan kiri
+const armR  = box(0.35, 0.95, 0.45, 0xf5cd30, 0.68, 1.35, 0);    // lengan kanan
+const legL  = box(0.42, 0.9, 0.45, 0x4b974b, -0.24, 0.45, 0);     // kaki kiri hijau
+const legR  = box(0.42, 0.9, 0.45, 0x4b974b, 0.24, 0.45, 0);      // kaki kanan hijau
+// Wajah sederhana: dua mata di depan kepala
+const eyeL = box(0.09, 0.16, 0.02, 0x111111, -0.14, 2.2, 0.36);
+const eyeR = box(0.09, 0.16, 0.02, 0x111111, 0.14, 2.2, 0.36);
+[head, torso, armL, armR, legL, legR, eyeL, eyeR].forEach(p => player.add(p));
+// Pivot lengan di bahu & kaki di pinggul supaya ayunan jalan terlihat natural
+armL.geometry.translate(0, -0.4, 0); armL.position.y = 1.8;
+armR.geometry.translate(0, -0.4, 0); armR.position.y = 1.8;
+legL.geometry.translate(0, -0.45, 0); legL.position.y = 0.9;
+legR.geometry.translate(0, -0.45, 0); legR.position.y = 0.9;
+player.position.copy(SPAWN);
+scene.add(player);
+
+// ---------- State pemain & kamera ----------
+const state = {
+  pos: SPAWN.clone(),
+  vel: new THREE.Vector3(),
+  yaw: 0,            // arah hadap karakter
+  camYaw: Math.PI,   // kamera di belakang karakter
+  camPitch: 0.32,
+  camDist: 9,
+  grounded: true,
+  walkCycle: 0,
+};
+const WALK_SPEED = 7, RUN_SPEED = 11.5, ACCEL = 42, GRAVITY = 28, JUMP_VEL = 11;
+
+const keys = {};
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function toast(msg, ms = 2200) {
+  toastEl.textContent = msg;
+  toastEl.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.style.display = 'none', ms);
+}
+function respawn() {
+  state.pos.copy(SPAWN);
+  state.vel.set(0, 0, 0);
+  state.camYaw = Math.PI;
+  player.position.copy(SPAWN);
+  toast('Kembali ke spawn!');
+}
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { e.preventDefault(); tryJump(); }
+  if (e.code === 'KeyR') respawn();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function tryJump() {
+  if (state.grounded) { state.vel.y = JUMP_VEL; state.grounded = false; }
+}
+document.getElementById('jumpBtn').addEventListener('click', tryJump);
+document.getElementById('resetBtn').addEventListener('click', respawn);
+
+// Kamera: drag mouse (atau sentuh sisi kanan layar di HP)
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch' && e.clientX < window.innerWidth * 0.45) return; // area joystick
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+});
+window.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  state.camYaw -= (e.clientX - lastX) * 0.005;
+  state.camPitch = THREE.MathUtils.clamp(state.camPitch + (e.clientY - lastY) * 0.004, -0.15, 1.1);
+  lastX = e.clientX; lastY = e.clientY;
+});
+window.addEventListener('pointerup', () => dragging = false);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.camDist = THREE.MathUtils.clamp(state.camDist + e.deltaY * 0.01, 4, 16);
+}, { passive: false });
+
+// Joystick virtual (HP)
+const stick = document.getElementById('stick');
+const knob = document.getElementById('stickKnob');
+const joy = { x: 0, y: 0, active: false, id: null };
+stick.addEventListener('pointerdown', e => { joy.active = true; joy.id = e.pointerId; stick.setPointerCapture(e.pointerId); moveJoy(e); });
+stick.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) moveJoy(e); });
+function endJoy(e) { if (e.pointerId === joy.id) { joy.active = false; joy.x = joy.y = 0; knob.style.left = '35px'; knob.style.top = '35px'; } }
+stick.addEventListener('pointerup', endJoy);
+stick.addEventListener('pointercancel', endJoy);
+function moveJoy(e) {
+  const r = stick.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const len = Math.hypot(dx, dy);
+  if (len > 1) { dx /= len; dy /= len; }
+  joy.x = dx; joy.y = dy;
+  knob.style.left = (35 + dx * 35) + 'px';
+  knob.style.top = (35 + dy * 35) + 'px';
+}
+
+// ---------- Loop utama ----------
+const clock = new THREE.Clock();
+const posEl = document.getElementById('pos');
+const speedEl = document.getElementById('speed');
+const fpsEl = document.getElementById('fps');
+let frames = 0, fpsTime = 0;
+document.getElementById('loading').style.display = 'none';
+
+function update(dt) {
+  // Input gerak (relatif terhadap arah kamera)
+  let fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - joy.y;
+  let str = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + joy.x;
+  const len = Math.hypot(fwd, str);
+  if (len > 1) { fwd /= len; str /= len; }
+
+  const sin = Math.sin(state.camYaw), cos = Math.cos(state.camYaw);
+  const wish = new THREE.Vector3(
+    -sin * fwd + cos * str,
+    0,
+    -cos * fwd - sin * str
+  );
+  const maxSpeed = (keys['ShiftLeft'] || keys['ShiftRight']) ? RUN_SPEED : WALK_SPEED;
+  const target = wish.multiplyScalar(maxSpeed);
+
+  // Percepatan + gesekan sederhana
+  state.vel.x = THREE.MathUtils.damp(state.vel.x, target.x, 8, dt);
+  state.vel.z = THREE.MathUtils.damp(state.vel.z, target.z, 8, dt);
+
+  // Gravitasi & lompat
+  state.vel.y -= GRAVITY * dt;
+  state.pos.addScaledVector(state.vel, dt);
+
+  // Lantai baseplate (y = 0) + batas tepi map
+  if (state.pos.y <= 0) { state.pos.y = 0; state.vel.y = 0; state.grounded = true; }
+  state.pos.x = THREE.MathUtils.clamp(state.pos.x, -MAP_HALF, MAP_HALF);
+  state.pos.z = THREE.MathUtils.clamp(state.pos.z, -MAP_HALF, MAP_HALF);
+  player.position.copy(state.pos);
+
+  // Hadap sesuai arah gerak + animasi jalan
+  const hSpeed = Math.hypot(state.vel.x, state.vel.z);
+  if (hSpeed > 0.5) {
+    const targetYaw = Math.atan2(state.vel.x, state.vel.z);
+    let d = targetYaw - state.yaw;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    state.yaw += d * Math.min(1, dt * 12);
+    state.walkCycle += dt * hSpeed * 1.6;
+  }
+  player.rotation.y = state.yaw;
+  const swing = state.grounded ? Math.sin(state.walkCycle) * Math.min(1, hSpeed / WALK_SPEED) * 0.75 : 0.5;
+  legL.rotation.x = swing; legR.rotation.x = -swing;
+  armL.rotation.x = -swing; armR.rotation.x = swing;
+  if (!state.grounded) { armL.rotation.x = -2.4; armR.rotation.x = -2.4; }
+  head.position.y = 2.15 + (state.grounded ? Math.abs(Math.sin(state.walkCycle)) * 0.03 : 0);
+
+  // Kamera third-person mengikuti pemain
+  const cx = state.pos.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+  const cz = state.pos.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * state.camDist;
+  const cy = state.pos.y + 2 + Math.sin(state.camPitch) * state.camDist;
+  camera.position.set(cx, Math.max(cy, 0.6), cz);
+  camera.lookAt(state.pos.x, state.pos.y + 1.8, state.pos.z);
+
+  // HUD
+  posEl.textContent = `${state.pos.x.toFixed(0)}, ${state.pos.y.toFixed(1)}, ${state.pos.z.toFixed(0)}`;
+  speedEl.textContent = hSpeed.toFixed(1);
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  update(dt);
+  renderer.render(scene, camera);
+  frames++; fpsTime += dt;
+  if (fpsTime >= 0.5) { fpsEl.textContent = Math.round(frames / fpsTime); frames = 0; fpsTime = 0; }
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+loop();
+toast('Selamat datang di PlayTemplate! WASD untuk bergerak, Spasi untuk lompat.', 3500);
+</script>
+</body>
+</html>
