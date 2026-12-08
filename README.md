@@ -6,8 +6,9 @@ Game 3D ala Roblox yang bisa langsung dimainkan di browser. Dibangun dengan
 
 ## Cara main
 
-Buka `index.html` di browser (atau aktifkan GitHub Pages untuk repo ini,
-lalu buka situsnya). Kamu akan spawn di tengah map kosong.
+Buka `index.html` di browser (atau main langsung di
+[playtemplate.vercel.app](https://playtemplate.vercel.app/)). Kamu akan
+spawn di tengah map hutan.
 
 | Kontrol | Fungsi |
 | --- | --- |
@@ -28,8 +29,12 @@ Di HP tersedia joystick virtual di kiri bawah dan tombol **LOMPAT** di kanan baw
 - **Gerakan & fisika** — akselerasi, gesekan, gravitasi, lompat, dan lari.
 - **Kamera third-person** — orbit dengan drag mouse, zoom dengan scroll,
   mengikuti karakter.
-- **Map kosong** — satu baseplate hijau 128×128 stud dengan tekstur stud khas
-  Roblox, lengkap dengan batas tepi map dan titik spawn di tengah.
+- **Map Hutan (512×512 stud)** — hutan luas dari asset Roblox
+  (`Assetpack_full.rbxm`): 320 pohon, 60 batu, ~160 semak/tanaman, jalan
+  setapak tanah, pagar kayu, papan penunjuk, dan pad spawn abu-abu. Geometri
+  pohon/batu/pagar diambil persis dari asset (ukuran, warna, rotasi tiap
+  Part) lalu disebar acak dengan seed tetap. Batang pohon, batu, dan pagar
+  punya tabrakan sederhana. Bayangan matahari mengikuti pemain.
 - **HUD** — FPS, posisi, dan kecepatan karakter.
 
 ## Struktur
@@ -38,7 +43,7 @@ Di HP tersedia joystick virtual di kiri bawah dan tombol **LOMPAT** di kanan baw
 
 ## Rencana selanjutnya
 
-- Objek di map (rumah, pohon, obstacle)
+- Bangunan dari asset (dinding, lantai, meja, PC setup di folder Buildings)
 - Sistem koin / poin
 - Multiplayer
 - Suara & efek

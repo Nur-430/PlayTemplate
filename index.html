@@ -40,7 +40,7 @@
 
 <div class="hud" id="title">
   <h1>PLAY<span>TEMPLATE</span></h1>
-  <p>Game 3D ala Roblox &middot; Map kosong</p>
+  <p>Game 3D ala Roblox &middot; Map Hutan</p>
 </div>
 
 <div class="hud" id="stats">
@@ -52,7 +52,8 @@
 <div class="hud" id="help">
   <b>W A S D</b> / Panah &mdash; Bergerak &nbsp;·&nbsp; <b>Spasi</b> &mdash; Lompat<br>
   <b>Shift</b> &mdash; Lari &nbsp;·&nbsp; <b>Drag mouse</b> &mdash; Putar kamera &nbsp;·&nbsp; <b>Scroll</b> &mdash; Zoom<br>
-  <b>R</b> &mdash; Kembali ke spawn
+  <b>R</b> &mdash; Kembali ke spawn<br>
+  Map: Hutan 512&times;512 &mdash; 320 pohon, batu, semak &amp; jalan setapak dari Assetpack Roblox
 </div>
 
 <div class="hud" id="toast"></div>
@@ -77,9 +78,9 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 90, 220);
+scene.fog = new THREE.Fog(0x87ceeb, 120, 340);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
 
 // ---------- Cahaya ----------
 scene.add(new THREE.HemisphereLight(0xffffff, 0x4a7c3a, 0.9));
@@ -89,6 +90,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -70; sun.shadow.camera.right = 70;
 sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70;
+scene.add(sun.target); // target bayangan mengikuti pemain
 sun.shadow.camera.far = 200;
 scene.add(sun);
 
@@ -113,12 +115,190 @@ function makeBaseplateTexture() {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(16, 16);
+  tex.repeat.set(64, 64);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-const MAP_SIZE = 128;          // lebar map (stud)
+const MAP_SIZE = 512;          // lebar map (stud) — hutan luas
+
+// ---------- Map Hutan dari Assetpack Roblox (.rbxm) ----------
+// Template model diambil persis dari Assetpack_full.rbxm (folder Outside +
+// Decorations/Plants + Core Parts): ukuran, warna, dan rotasi tiap Part
+// dipertahankan; posisi diubah ke koordinat lokal (tengah alas model = 0,0).
+// Dibangun sebagai satu geometri gabungan per template + InstancedMesh,
+// jadi 320 pohon dll. hanya butuh beberapa draw call.
+const TEMPLATES = {"tree":{"parts":[{"p":[-3.28,0.5,0.73],"s":[1.0,1.0,6.0],"c":"#7F4D30","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.77,3.5,0.22],"s":[4.0,7.0,3.0],"c":"#5A3722","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.78,2.0,2.23],"s":[4.0,4.0,1.0],"c":"#482C1B","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.78,0.5,3.23],"s":[4.0,1.0,1.0],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.78,1.0,-1.77],"s":[4.0,2.0,1.0],"c":"#4B2E1D","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.77,10.5,-0.18],"s":[8.0,7.0,6.0],"c":"#2C651D","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.08,14.05,-0.43],"s":[6.1,0.1,4.5],"c":"#3C8727","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.17,9.8,-3.23],"s":[5.8,4.6,0.1],"c":"#3C8727","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[1.72,0.5,-0.07],"s":[1.0,1.0,2.0],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[3.28,11.5,-0.98],"s":[0.1,4.6,4.0],"c":"#3C8727","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"rock":{"parts":[{"p":[2.77,1.65,-0.3],"s":[0.1,2.7,4.8],"c":"#757074","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.22,2.0,-0.0],"s":[5.0,4.0,6.0],"c":"#635F62","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.07,4.05,0.05],"s":[3.7,0.1,4.7],"c":"#757074","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.23,1.0,3.5],"s":[5.0,2.0,1.0],"c":"#635F62","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.23,0.5,-3.5],"s":[5.0,1.0,1.0],"c":"#635F62","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-2.77,1.5,-0.0],"s":[1.0,3.0,6.0],"c":"#635F62","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"fence":{"parts":[{"p":[2.5,1.5,0.05],"s":[1.0,3.0,1.0],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.0,0.65,-0.05],"s":[4.0,0.9,0.2],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.0,2.15,-0.05],"s":[4.0,0.9,0.2],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-2.5,1.5,0.05],"s":[1.0,3.0,1.0],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"path":{"parts":[{"p":[0.0,0.15,0.0],"s":[8.0,0.3,6.2],"c":"#583521","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.0,0.35,0.0],"s":[8.0,0.1,5.8],"c":"#5D564B","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"sign":{"parts":[{"p":[-0.1,2.88,-0.3],"s":[1.0,6.0,1.0],"c":"#694028","r":[0.0,0.09,-1.0,0.0,1.0,0.09,1.0,-0.0,-0.0]},{"p":[0.1,5.07,0.3],"s":[0.2,4.0,6.0],"c":"#694028","r":[0.0,0.0,-1.0,0.0,1.0,0.0,1.0,-0.0,0.0]}]},"plant":{"parts":[{"p":[0.0,1.25,0.0],"s":[3.0,2.5,3.0],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.0,5.5,0.0],"s":[2.6,6.0,2.6],"c":"#2A512F","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"plantSmall":{"parts":[{"p":[0.0,0.65,0.0],"s":[1.5,1.25,1.5],"c":"#694028","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[0.0,2.78,0.0],"s":[1.3,3.0,1.3],"c":"#2A512F","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]}]},"spawn":{"parts":[{"p":[-0.0,0.25,6.5],"s":[1.0,0.5,12.0],"c":"#787377","r":[0.0,0.0,1.0,0.0,1.0,-0.0,-1.0,0.0,0.0]},{"p":[-0.0,0.5,0.0],"s":[12.0,1.0,12.0],"c":"#A3A2A5","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-6.5,0.25,0.0],"s":[1.0,0.5,12.0],"c":"#787377","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[6.5,0.25,0.0],"s":[1.0,0.5,12.0],"c":"#787377","r":[1.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,1.0]},{"p":[-0.0,0.25,-6.5],"s":[1.0,0.5,12.0],"c":"#787377","r":[0.0,0.0,1.0,0.0,1.0,-0.0,-1.0,0.0,0.0]}]}};
+
+// Gabungkan semua Part sebuah template jadi satu BufferGeometry ber-warna.
+function buildTemplateGeometry(parts) {
+  const pos = [], nor = [], col = [], idx = [];
+  let base = 0;
+  const m = new THREE.Matrix4();
+  const c = new THREE.Color();
+  for (const part of parts) {
+    const g = new THREE.BoxGeometry(part.s[0], part.s[1], part.s[2]);
+    const r = part.r;
+    m.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0,
+          part.p[0], part.p[1], part.p[2], 1);
+    g.applyMatrix4(m);
+    const pa = g.attributes.position.array, na = g.attributes.normal.array;
+    c.set(part.c); // hex -> linear (color management aktif)
+    for (let i = 0; i < pa.length; i += 3) {
+      pos.push(pa[i], pa[i + 1], pa[i + 2]);
+      nor.push(na[i], na[i + 1], na[i + 2]);
+      col.push(c.r, c.g, c.b);
+    }
+    const ia = g.index.array;
+    for (let i = 0; i < ia.length; i++) idx.push(ia[i] + base);
+    base += pa.length / 3;
+    g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+const forestMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+function makeInstanced(key, placements, opts = {}) {
+  const geo = buildTemplateGeometry(TEMPLATES[key].parts);
+  const mesh = new THREE.InstancedMesh(geo, forestMat, placements.length);
+  const tint = new THREE.Color();
+  placements.forEach((pl, i) => {
+    _q.setFromAxisAngle(_up, pl.yaw || 0);
+    _v.set(pl.x, pl.y || 0, pl.z);
+    _s.setScalar(pl.s || 1);
+    _m4.compose(_v, _q, _s);
+    mesh.setMatrixAt(i, _m4);
+    if (opts.tint) {
+      const v = 0.9 + Math.random() * 0.16; // variasi warna antar instance
+      tint.setRGB(v, v, v);
+      mesh.setColorAt(i, tint);
+    }
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  mesh.castShadow = opts.shadow !== false;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// RNG deterministik supaya layout hutan stabil tiap kali dibuka
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261208);
+const colliders = []; // {x, z, r} — tabrakan batang pohon / batu / pagar
+
+// Jalur setapak (polyline) — dipakai untuk menaruh ubin Path & mengosongkan pohon
+const TRAILS = [
+  [[0, 0], [14, 20], [26, 44], [20, 72], [34, 100], [28, 130], [44, 160], [38, 190]],
+  [[0, 0], [-22, 14], [-44, 34], [-66, 30], [-88, 44]],
+];
+function distToTrails(x, z) {
+  let best = 1e9;
+  for (const trail of TRAILS) {
+    for (let i = 0; i < trail.length - 1; i++) {
+      const [ax, az] = trail[i], [bx, bz] = trail[i + 1];
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+      let t = L2 ? ((x - ax) * dx + (z - az) * dz) / L2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + t * dx, pz = az + t * dz;
+      best = Math.min(best, Math.hypot(x - px, z - pz));
+    }
+  }
+  return best;
+}
+function clearOfSpawn(x, z, r) { return Math.hypot(x, z) > r; }
+
+// --- Sebaran pohon (320) ---
+const treeSpots = [];
+let guard = 0;
+while (treeSpots.length < 320 && guard++ < 20000) {
+  const x = (rand() * 2 - 1) * 245, z = (rand() * 2 - 1) * 245;
+  if (!clearOfSpawn(x, z, 14) || distToTrails(x, z) < 7) continue;
+  let ok = true;
+  for (const t of treeSpots) {
+    if (Math.hypot(t.x - x, t.z - z) < 8) { ok = false; break; }
+  }
+  if (!ok) continue;
+  const s = 0.85 + rand() * 0.65;
+  treeSpots.push({ x, z, yaw: rand() * Math.PI * 2, s });
+  colliders.push({ x, z, r: 1.2 * s });
+}
+makeInstanced('tree', treeSpots, { tint: true });
+
+// --- Batu (60) ---
+const rockSpots = [];
+guard = 0;
+while (rockSpots.length < 60 && guard++ < 8000) {
+  const x = (rand() * 2 - 1) * 245, z = (rand() * 2 - 1) * 245;
+  if (!clearOfSpawn(x, z, 12) || distToTrails(x, z) < 5) continue;
+  let ok = true;
+  for (const t of treeSpots) if (Math.hypot(t.x - x, t.z - z) < 6) { ok = false; break; }
+  if (!ok) continue;
+  const s = 0.7 + rand() * 0.9;
+  rockSpots.push({ x, z, yaw: rand() * Math.PI * 2, s });
+  colliders.push({ x, z, r: 2.8 * s });
+}
+makeInstanced('rock', rockSpots);
+
+// --- Semak / tanaman (70 besar + 90 kecil) ---
+const plantSpots = [], plantSmallSpots = [];
+for (let i = 0; i < 160; i++) {
+  const x = (rand() * 2 - 1) * 245, z = (rand() * 2 - 1) * 245;
+  if (!clearOfSpawn(x, z, 10) || distToTrails(x, z) < 4) continue;
+  const s = 0.8 + rand() * 0.7;
+  (i < 70 ? plantSpots : plantSmallSpots).push({ x, z, yaw: rand() * Math.PI * 2, s });
+}
+makeInstanced('plant', plantSpots, { tint: true });
+makeInstanced('plantSmall', plantSmallSpots, { tint: true });
+
+// --- Ubin jalan setapak di sepanjang trail ---
+const pathSpots = [];
+for (const trail of TRAILS) {
+  for (let i = 0; i < trail.length - 1; i++) {
+    const [ax, az] = trail[i], [bx, bz] = trail[i + 1];
+    const segLen = Math.hypot(bx - ax, bz - az);
+    const yaw = Math.atan2(bx - ax, bz - az);
+    const n = Math.floor(segLen / 6.5);
+    for (let k = 0; k <= n; k++) {
+      const t = n ? k / n : 0;
+      pathSpots.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, yaw, s: 1 });
+    }
+  }
+}
+makeInstanced('path', pathSpots, { shadow: false });
+
+// --- Pagar di sisi awal jalan (gerbang) + papan penunjuk ---
+const fenceSpots = [];
+for (const z of [8, 15]) {
+  fenceSpots.push({ x: -5.5, z, yaw: Math.PI / 2, s: 1 });
+  fenceSpots.push({ x: 5.5, z, yaw: Math.PI / 2, s: 1 });
+}
+for (const z of [8, 15]) {
+  fenceSpots.push({ x: -5.5, z: -z, yaw: Math.PI / 2, s: 1 });
+  fenceSpots.push({ x: 5.5, z: -z, yaw: Math.PI / 2, s: 1 });
+}
+for (const f of fenceSpots) colliders.push({ x: f.x, z: f.z, r: 2.2 });
+makeInstanced('fence', fenceSpots);
+makeInstanced('sign', [{ x: 4.5, z: 10, yaw: Math.PI / 2, s: 1 }]);
+colliders.push({ x: 4.5, z: 10, r: 0.8 });
+
+// --- Pad spawn abu-abu dari asset (12x12), dibuat rata dengan tanah ---
+makeInstanced('spawn', [{ x: 0, z: 0, yaw: 0, s: 1, y: -0.95 }], { shadow: false });
+
 const MAP_HALF = MAP_SIZE / 2 - 2;
 const baseplate = new THREE.Mesh(
   new THREE.BoxGeometry(MAP_SIZE, 1, MAP_SIZE),
@@ -278,6 +458,22 @@ function update(dt) {
   if (state.pos.y <= 0) { state.pos.y = 0; state.vel.y = 0; state.grounded = true; }
   state.pos.x = THREE.MathUtils.clamp(state.pos.x, -MAP_HALF, MAP_HALF);
   state.pos.z = THREE.MathUtils.clamp(state.pos.z, -MAP_HALF, MAP_HALF);
+
+  // Tabrakan sederhana: dorong pemain keluar dari batang pohon / batu / pagar
+  for (const c of colliders) {
+    const dx = state.pos.x - c.x, dz = state.pos.z - c.z;
+    if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+    const d = Math.hypot(dx, dz), min = c.r + 0.7;
+    if (d > 0.001 && d < min) {
+      state.pos.x = c.x + (dx / d) * min;
+      state.pos.z = c.z + (dz / d) * min;
+    }
+  }
+
+  // Matahari & bayangan mengikuti pemain supaya hutan tetap berbayang jauh dari spawn
+  sun.position.set(state.pos.x + 40, 70, state.pos.z + 25);
+  sun.target.position.set(state.pos.x, 0, state.pos.z);
+  sun.target.updateMatrixWorld();
   player.position.copy(state.pos);
 
   // Hadap sesuai arah gerak + animasi jalan
@@ -325,7 +521,7 @@ window.addEventListener('resize', () => {
 });
 
 loop();
-toast('Selamat datang di PlayTemplate! WASD untuk bergerak, Spasi untuk lompat.', 3500);
+toast('Selamat datang di Hutan PlayTemplate! Ikuti jalan setapak, WASD untuk bergerak.', 3500);
 </script>
 </body>
 </html>
