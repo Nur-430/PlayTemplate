@@ -139,8 +139,10 @@ function buildTemplateGeometry(parts) {
   for (const part of parts) {
     const g = new THREE.BoxGeometry(part.s[0], part.s[1], part.s[2]);
     const r = part.r;
-    m.set(r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0,
-          part.p[0], part.p[1], part.p[2], 1);
+    // Matrix4.set() menerima baris-per-baris: translasi ada di kolom ke-4
+    // (argumen ke-4, ke-8, ke-12), bukan di baris bawah.
+    m.set(r[0], r[1], r[2], part.p[0], r[3], r[4], r[5], part.p[1],
+          r[6], r[7], r[8], part.p[2], 0, 0, 0, 1);
     g.applyMatrix4(m);
     const pa = g.attributes.position.array, na = g.attributes.normal.array;
     c.set(part.c); // hex -> linear (color management aktif)
